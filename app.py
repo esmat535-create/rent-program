@@ -74,15 +74,7 @@ def init():
         cols2 = [r[1] for r in c.execute("PRAGMA table_info(installments)").fetchall()]
         if "paid_amount" not in cols2: c.execute("ALTER TABLE installments ADD COLUMN paid_amount REAL DEFAULT 0")
     except: pass
-    try:
-        c.execute("DELETE FROM installments WHERE tenant_id IN (SELECT id FROM tenants WHERE name LIKE '%مصنع بلوك%' OR name LIKE '%بلوك ابها%')")
-        c.execute("DELETE FROM receipts WHERE tenant_id IN (SELECT id FROM tenants WHERE name LIKE '%مصنع بلوك%' OR name LIKE '%بلوك ابها%')")
-        c.execute("DELETE FROM tenants WHERE name LIKE '%مصنع بلوك%' OR name LIKE '%بلوك ابها%'")
-    except: pass
-    try: c.execute("DELETE FROM tenants WHERE id NOT IN (SELECT MIN(id) FROM tenants GROUP BY name, COALESCE(id_number,''), COALESCE(phone,''))")
-    except: pass
-    try: c.execute("DELETE FROM receipts WHERE id NOT IN (SELECT MIN(id) FROM receipts GROUP BY tenant_id, amount, date, method)")
-    except: pass
+    # تم حذف اوامر DELETE اللي كانت بتمسح البيانات تلقائيا - مهم جدا
     c.commit(); c.close()
 init()
 
@@ -327,4 +319,23 @@ elif page=="reports":
         else: st.info("لا يوجد مستحق")
 
 elif page=="settings":
-    st.title("⚙️ الإعدادات"); st.info(f"اسم المؤسسة: {COMPANY}")
+    st.title("⚙️ الإعدادات")
+    st.info(f"اسم المؤسسة: {COMPANY}")
+    st.subheader("💾 النسخة الاحتياطية - مهم جدا تحفظها كل يوم")
+    st.warning("⚠️ تنبيه: البرنامج على Streamlit Cloud بيمسح البيانات لو عمل إعادة تشغيل. لازم كل يوم بعد ما تخلص شغل تدوس تحميل نسخة وتحفظها في جهازك.")
+    try:
+        with open(DB, "rb") as f:
+            data = f.read()
+        st.download_button("📥 تحميل نسخة من البيانات الآن - rents.db", data, file_name="rents.db", use_container_width=True)
+        st.success("دوس على الزرار واحفظ الملف في D: عندك")
+    except:
+        st.warning("مفيش بيانات لسه - ضيف مستأجر الأول وبعدين هتظهر النسخة")
+    st.write("---")
+    st.subheader("♻️ استرجاع نسخة قديمة")
+    st.caption("لو البيانات اتمسحت، ارفع هنا الملف اللي حفظته قبل كده وهترجع كل حاجة")
+    up = st.file_uploader("ارفع ملف rents.db اللي حفظته", type=["db"])
+    if up is not None:
+        with open(DB, "wb") as f:
+            f.write(up.read())
+        st.success("تم الاسترجاع! البرنامج هيرجع يشتغل بالبيانات القديمة")
+        st.rerun()
