@@ -24,7 +24,7 @@ def sb_delete(t,i):
 
 TAX_RATE = 0.15
 
-st.set_page_config(page_title="مؤسسة سفر مشلح الشوراني - الإيجارات", layout="wide", page_icon="🏠")
+st.set_page_config(page_title="مؤسسة سفر مشيلح الشهرانى - الإيجارات", layout="wide", page_icon="🏠")
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
@@ -48,7 +48,7 @@ if "logged_in" not in st.session_state:
     st.session_state.username = ""
 
 if not st.session_state.logged_in:
-    st.markdown("<h1 style='text-align:center'>🏠 مؤسسة سفر مشلح الشوراني</h1>", unsafe_allow_html=True)
+    st.markdown("<h1 style='text-align:center'>🏠 مؤسسة سفر مشيلح الشهرانى</h1>", unsafe_allow_html=True)
     st.markdown("<h3 style='text-align:center'>برنامج إدارة الإيجارات</h3>", unsafe_allow_html=True)
     with st.container():
         col1, col2, col3 = st.columns([1,2,1])
@@ -78,7 +78,7 @@ df_r = pd.DataFrame(receipts) if receipts else pd.DataFrame()
 tenant_map = {t['id']: t for t in tenants}
 
 with st.sidebar:
-    st.markdown("### 🏠 مؤسسة سفر مشلح الشوراني")
+    st.markdown("### 🏠 مؤسسة سفر مشيلح الشهرانى")
     st.write(f"أهلاً بك {st.session_state.username} 👋")
     menu = st.radio("القائمة", ["🏠 لوحة التحكم","👥 المستأجرين","🧾 سند قبض","📅 العقود والأقساط","📊 التقارير","⚙️ الإعدادات"])
     if st.button("🚪 تسجيل خروج"):
