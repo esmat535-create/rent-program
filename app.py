@@ -22,7 +22,7 @@ def sb_delete(t,i):
     r=requests.delete(f"{SUPABASE_URL}/rest/v1/{t}?id=eq.{i}", headers=HEADERS, timeout=15)
     return r.status_code in [200,204]
 
-TAX_RATE = 0.15  # الضريبة 15% ثابتة تلقائيا
+TAX_RATE = 0.15
 
 st.set_page_config(page_title="مؤسسة سفر مشلح الشوراني - الإيجارات", layout="wide", page_icon="🏠")
 st.markdown("""
@@ -36,9 +36,39 @@ st.markdown("""
 .header-red {background:#e83e6b; color:white; padding:12px 18px; border-radius:10px; font-weight:900; font-size:18px; margin:15px 0 8px 0;}
 .header-green {background:#1e7a4a; color:white; padding:12px 18px; border-radius:10px; font-weight:900; font-size:18px; margin:15px 0 8px 0;}
 .stButton>button {background:#1e3a5f; color:white; border-radius:10px; width:100%; font-weight:bold;}
+.login-box {background:white; padding:30px; border-radius:15px; box-shadow:0 4px 20px rgba(0,0,0,0.1); max-width:450px; margin:40px auto;}
 </style>
 """, unsafe_allow_html=True)
 
+# ===== 🔐 تسجيل الدخول =====
+USERS = {"safar": "1973", "esmat": "1984"}
+
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
+    st.session_state.username = ""
+
+if not st.session_state.logged_in:
+    st.markdown("<h1 style='text-align:center'>🏠 مؤسسة سفر مشلح الشوراني</h1>", unsafe_allow_html=True)
+    st.markdown("<h3 style='text-align:center'>برنامج إدارة الإيجارات</h3>", unsafe_allow_html=True)
+    with st.container():
+        col1, col2, col3 = st.columns([1,2,1])
+        with col2:
+            st.markdown("<div class='login-box'>", unsafe_allow_html=True)
+            st.markdown("### 🔐 تسجيل الدخول")
+            username = st.text_input("اسم المستخدم")
+            password = st.text_input("كلمة السر", type="password")
+            if st.button("دخول"):
+                if username in USERS and USERS[username] == password:
+                    st.session_state.logged_in = True
+                    st.session_state.username = username
+                    st.success(f"أهلاً بك {username} ✅")
+                    st.rerun()
+                else:
+                    st.error("❌ اسم المستخدم أو كلمة السر غلط")
+            st.markdown("</div>", unsafe_allow_html=True)
+    st.stop()
+
+# ===== بعد الدخول =====
 tenants = sb_get("tenants")
 installments = sb_get("installments")
 receipts = sb_get("receipts")
@@ -47,45 +77,39 @@ df_i = pd.DataFrame(installments) if installments else pd.DataFrame()
 df_r = pd.DataFrame(receipts) if receipts else pd.DataFrame()
 tenant_map = {t['id']: t for t in tenants}
 
-# Sidebar
 with st.sidebar:
     st.markdown("### 🏠 مؤسسة سفر مشلح الشوراني")
-    st.write("أهلاً بك admin")
+    st.write(f"أهلاً بك {st.session_state.username} 👋")
     menu = st.radio("القائمة", ["🏠 لوحة التحكم","👥 المستأجرين","🧾 سند قبض","📅 العقود والأقساط","📊 التقارير","⚙️ الإعدادات"])
+    if st.button("🚪 تسجيل خروج"):
+        st.session_state.logged_in = False
+        st.session_state.username = ""
+        st.rerun()
     st.caption("نسخة 2026 - ديسمبر | الحفظ تلقائي ✅")
 
 today = date.today()
-today_str = str(today)
 
-# ===== لوحة التحكم =====
 if menu=="🏠 لوحة التحكم":
     st.markdown(f"### لوحة التحكم <span style='font-size:13px;color:#888'>آخر تحديث في {today}</span>", unsafe_allow_html=True)
-
-    # حسابات
     if not df_i.empty:
         df_i['due_date'] = pd.to_datetime(df_i['due_date'], errors='coerce')
         df_i['amount'] = pd.to_numeric(df_i['amount'], errors='coerce').fillna(0)
         df_i['paid_amount'] = pd.to_numeric(df_i['paid_amount'], errors='coerce').fillna(0)
         df_i['remaining'] = df_i['amount'] - df_i['paid_amount']
-        # المستحق = الباقي كله
         total_due_remaining = df_i['remaining'].sum()
-        # المتأخر = اللي تاريخه فات ولسه عليه باقي
         overdue_df = df_i[(df_i['due_date'].dt.date < today) & (df_i['remaining'] > 0)].copy()
         overdue_remaining = overdue_df['remaining'].sum()
     else:
         total_due_remaining = 0; overdue_remaining = 0; overdue_df = pd.DataFrame()
     total_collected = pd.to_numeric(df_r['amount'], errors='coerce').sum() if not df_r.empty and 'amount' in df_r else 0
-
     c1,c2,c3 = st.columns(3)
     with c1: st.markdown(f"<div class='card'><h3>إجمالي المستحق (الباقي)</h3><h2>{total_due_remaining:,.0f} ريال</h2></div>", unsafe_allow_html=True)
     with c2: st.markdown(f"<div class='card'><h3>المحصل</h3><h2>{total_collected:,.0f} ريال</h2></div>", unsafe_allow_html=True)
     with c3: st.markdown(f"<div class='card'><h3>المتأخر (الباقي فقط)</h3><h2>{overdue_remaining:,.0f} ريال</h2></div>", unsafe_allow_html=True)
 
-    # --- جدول رقم 1: الإيجارات المستحقة - مرتبة حسب تاريخ الاستحقاق الأقرب ---
     st.markdown("<div class='header-blue'>📋 جدول رقم 1: الإيجارات المستحقة - مرتبة حسب تاريخ الاستحقاق الأقرب</div>", unsafe_allow_html=True)
     if not df_i.empty:
-        upcoming = df_i[(df_i['due_date'].dt.date >= today) & (df_i['remaining'] > 0)].copy()
-        upcoming = upcoming.sort_values('due_date')  # الأقرب أولا
+        upcoming = df_i[(df_i['due_date'].dt.date >= today) & (df_i['remaining'] > 0)].copy().sort_values('due_date')
         if not upcoming.empty:
             rows=[]
             for _,r in upcoming.iterrows():
@@ -95,10 +119,9 @@ if menu=="🏠 لوحة التحكم":
         else: st.info("لا توجد إيجارات مستحقة قادمة")
     else: st.info("لا توجد إيجارات مستحقة قادمة")
 
-    # --- جدول رقم 2: الإيجارات المتأخرة - مرتبة حسب تاريخ الاستحقاق الأقدم ---
     st.markdown("<div class='header-red'>⚠️ جدول رقم 2: الإيجارات المتأخرة - مرتبة حسب تاريخ الاستحقاق الأقدم</div>", unsafe_allow_html=True)
     if not overdue_df.empty:
-        overdue_sorted = overdue_df.sort_values('due_date')  # الأقدم أولا
+        overdue_sorted = overdue_df.sort_values('due_date')
         rows=[]
         for _,r in overdue_sorted.iterrows():
             t = tenant_map.get(r.get('tenant_id'), {})
@@ -107,12 +130,11 @@ if menu=="🏠 لوحة التحكم":
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
     else: st.info("لا توجد إيجارات متأخرة - ممتاز")
 
-    # --- جدول رقم 3: تواريخ انتهاء العقود - مرتبة حسب الأقرب انتهاء ---
     st.markdown("<div class='header-green'>📅 جدول رقم 3: تواريخ انتهاء العقود - مرتبة حسب الأقرب انتهاء</div>", unsafe_allow_html=True)
     if not df_t.empty and 'end_date' in df_t:
         df_t2 = df_t.copy()
         df_t2['end_date_dt'] = pd.to_datetime(df_t2['end_date'], errors='coerce')
-        df_t2 = df_t2.dropna(subset=['end_date_dt']).sort_values('end_date_dt')  # الأقرب انتهاء أولا
+        df_t2 = df_t2.dropna(subset=['end_date_dt']).sort_values('end_date_dt')
         rows=[]
         for _,t in df_t2.iterrows():
             end_d = t['end_date_dt'].date()
@@ -122,7 +144,6 @@ if menu=="🏠 لوحة التحكم":
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
     else: st.info("لا توجد عقود مسجلة")
 
-# ===== المستأجرين =====
 elif menu=="👥 المستأجرين":
     st.subheader("➕ إضافة مستأجر جديد")
     with st.form("add_tenant", clear_on_submit=True):
@@ -135,13 +156,12 @@ elif menu=="👥 المستأجرين":
             rent=st.number_input("الإيجار الشهري (بدون ضريبة)",0.0,1000000.0,1000.0, step=100.0)
             duration=st.number_input("المدة (شهر)",1,120,12)
             start=st.date_input("تاريخ بداية العقد",date.today())
-        # حساب تلقائي
         tax_amount = rent * TAX_RATE
         total_with_tax = rent + tax_amount
         auto_end = start + timedelta(days=30*int(duration))
         st.info(f"🧮 الضريبة 15% تلقائيا = {tax_amount:,.2f} ريال | الإجمالي مع الضريبة = {total_with_tax:,.2f} ريال")
         c4,c5,c6 = st.columns(3)
-        with c4: end_date_input = st.date_input("📅 تاريخ انتهاء العقد", value=auto_end, help="بيتحسب تلقائي من البداية + المدة، وتقدر تعدله")
+        with c4: end_date_input = st.date_input("📅 تاريخ انتهاء العقد", value=auto_end)
         with c5: meter=st.text_input("رقم العداد")
         with c6: services=st.text_input("الخدمات")
         if st.form_submit_button("💾 حفظ المستأجر - حفظ تلقائي"):
@@ -168,7 +188,6 @@ elif menu=="👥 المستأجرين":
             if st.button(f"🗑️ حذف {t.get('name')}", key=f"del{t['id']}"):
                 sb_delete("tenants", t['id']); st.rerun()
 
-# ===== سند قبض =====
 elif menu=="🧾 سند قبض":
     st.subheader("🧾 سند قبض جديد")
     if tenants:
@@ -185,7 +204,6 @@ elif menu=="🧾 سند قبض":
     st.subheader("السندات السابقة")
     if not df_r.empty: st.dataframe(df_r, use_container_width=True, hide_index=True)
 
-# ===== العقود والأقساط =====
 elif menu=="📅 العقود والأقساط":
     st.subheader("📅 العقود والأقساط")
     if tenants:
@@ -212,6 +230,6 @@ elif menu=="📊 التقارير":
 elif menu=="⚙️ الإعدادات":
     st.subheader("⚙️ الإعدادات")
     st.success("✅ متصل بـ Supabase - الحفظ تلقائي")
+    st.write(f"**المستخدم الحالي:** {st.session_state.username}")
     st.write("**الضريبة:** 15% ثابتة وتحسب تلقائيا")
-    st.write("**مؤسسة سفر مشلح الشوراني**")
     if st.button("🔄 تحديث"): st.rerun()
