@@ -22,7 +22,7 @@ def sb_delete(t,i):
     return r.status_code in [200,204]
 
 TAX_RATE = 0.15
-RENT_TYPES = ["شهري","ربع سنوي","نصف سنوي"]
+RENT_TYPES = ["شهري","ربع سنوي","نصف سنوي","سنوي"]
 STATUS_LIST = ["مستمر","انتهاء العقد","عدم الرغبة بالتجديد","قضية","استبعاد المستأجر","ممتنع عن السداد","أخرى"]
 PAY_METHODS = ["منصة إيجار","تحويل على الحساب الشخصي","السداد نقدا"]
 COLLECTED_TYPES = ["كامل قيمة الإيجار","دفعة من الإيجار المستحق","دفعة من إيجارات قديمة"]
@@ -174,7 +174,7 @@ elif menu=="👥 كارت المستأجر":
                         nt=sb_get("tenants","select=*&order=id.desc&limit=1")
                         if nt:
                             tid=nt[0]['id']
-                            step = {"شهري":1,"ربع سنوي":3,"نصف سنوي":6}[rent_type]
+                           step = {"شهري":1,"ربع سنوي":3,"نصف سنوي":6,"سنوي":12}[rent_type]
                             num = max(1, int(duration)//step)
                             for m in range(num):
                                 due=start+timedelta(days=30*step*m)
