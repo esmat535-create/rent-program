@@ -174,7 +174,7 @@ elif menu=="👥 كارت المستأجر":
                         nt=sb_get("tenants","select=*&order=id.desc&limit=1")
                         if nt:
                             tid=nt[0]['id']
-                           step = {"شهري":1,"ربع سنوي":3,"نصف سنوي":6,"سنوي":12}[rent_type]
+                            step = {"شهري":1,"ربع سنوي":3,"نصف سنوي":6,"سنوي":12}[rent_type]
                             num = max(1, int(duration)//step)
                             for m in range(num):
                                 due=start+timedelta(days=30*step*m)
@@ -360,6 +360,6 @@ elif menu=="⚙️ الإعدادات":
     st.subheader("⚙️ الإعدادات")
     st.success("✅ متصل بـ Supabase - الحفظ تلقائي")
     st.write(f"**المستخدم:** {st.session_state.username}")
-    st.write("**أنواع الإيجار:** شهري | ربع سنوي | نصف سنوي")
+    st.write("**أنواع الإيجار:** شهري | ربع سنوي | نصف سنوي | سنوي")
     st.write("**حالة المستأجر:** مستمر | انتهاء العقد | عدم الرغبة بالتجديد | قضية | استبعاد المستأجر | ممتنع عن السداد | أخرى")
     if st.button("🔄 تحديث"): st.rerun()
