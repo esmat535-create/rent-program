@@ -11,15 +11,25 @@ def sb_get(t, p="select=*&order=id.desc"):
         r = requests.get(f"{SUPABASE_URL}/rest/v1/{t}?{p}", headers=HEADERS, timeout=15)
         return r.json() if r.status_code==200 else []
     except: return []
+def sb_insert_debug(t,d):
+    try:
+        r=requests.post(f"{SUPABASE_URL}/rest/v1/{t}", headers=HEADERS, json=d, timeout=15)
+        return r.status_code in [200,201], r.text[:600], r.status_code
+    except Exception as e:
+        return False, str(e), 0
 def sb_insert(t,d):
-    r=requests.post(f"{SUPABASE_URL}/rest/v1/{t}", headers=HEADERS, json=d, timeout=15)
-    return r.status_code in [200,201]
+    ok,_,_=sb_insert_debug(t,d)
+    return ok
 def sb_update(t,i,d):
-    r=requests.patch(f"{SUPABASE_URL}/rest/v1/{t}?id=eq.{i}", headers=HEADERS, json=d, timeout=15)
-    return r.status_code in [200,204]
+    try:
+        r=requests.patch(f"{SUPABASE_URL}/rest/v1/{t}?id=eq.{i}", headers=HEADERS, json=d, timeout=15)
+        return r.status_code in [200,204]
+    except: return False
 def sb_delete(t,i):
-    r=requests.delete(f"{SUPABASE_URL}/rest/v1/{t}?id=eq.{i}", headers=HEADERS, timeout=15)
-    return r.status_code in [200,204]
+    try:
+        r=requests.delete(f"{SUPABASE_URL}/rest/v1/{t}?id=eq.{i}", headers=HEADERS, timeout=15)
+        return r.status_code in [200,204]
+    except: return False
 
 TAX_RATE = 0.15
 RENT_TYPES = ["شهري","ربع سنوي","نصف سنوي","سنوي"]
@@ -165,12 +175,24 @@ elif menu=="👥 كارت المستأجر":
             if not commercial_name: st.error("اكتب الاسم التجاري للمستأجر")
             else:
                 payload = {"name":commercial_name,"commercial_name":commercial_name,"commercial_reg":commercial_reg,"representative":representative,"agent":representative,"id_number":idn,"phone":phone,"rent":float(rent),"tax":15.0,"total":float(total_with_tax),"rent_type":rent_type,"start_date":str(start),"end_date":str(end_date_input),"meter":meter,"status_note":status_note,"tenant_notes":tenant_notes,"property":prop,"duration":int(duration),"type":"تجاري"}
+                payload_min = {"name":commercial_name,"agent":representative,"id_number":idn,"phone":phone,"rent":float(rent),"tax":15.0,"total":float(total_with_tax),"rent_type":rent_type,"start_date":str(start),"end_date":str(end_date_input),"meter":meter,"property":prop,"type":"تجاري"}
+                payload_micro = {"name":commercial_name,"phone":phone,"rent":float(rent),"total":float(total_with_tax)}
                 if edit_data:
-                    if sb_update("tenants", edit_data['id'], payload):
+                    ok_upd = sb_update("tenants", edit_data['id'], payload)
+                    if not ok_upd:
+                        ok_upd = sb_update("tenants", edit_data['id'], payload_min)
+                    if not ok_upd:
+                        ok_upd = sb_update("tenants", edit_data['id'], payload_micro)
+                    if ok_upd:
                         st.success("✅ تم تحديث البيانات"); st.session_state.edit_id=None; st.rerun()
-                    else: st.error("خطأ في الحفظ")
+                    else: st.error("خطأ في التحديث - تأكد من الأعمدة في Supabase")
                 else:
-                    if sb_insert("tenants", payload):
+                    ok, err, code = sb_insert_debug("tenants", payload)
+                    if not ok:
+                        ok, err, code = sb_insert_debug("tenants", payload_min)
+                    if not ok:
+                        ok, err, code = sb_insert_debug("tenants", payload_micro)
+                    if ok:
                         nt=sb_get("tenants","select=*&order=id.desc&limit=1")
                         if nt:
                             tid=nt[0]['id']
@@ -179,8 +201,11 @@ elif menu=="👥 كارت المستأجر":
                             for m in range(num):
                                 due=start+timedelta(days=30*step*m)
                                 sb_insert("installments",{"tenant_id":tid,"due_date":str(due),"amount":float(total_with_tax),"paid_amount":0,"status":"مستحق"})
-                        st.success(f"✅ تم الحفظ | {rent_type} | {num} قسط | الإجمالي {total_with_tax:,.0f}"); st.rerun()
-                    else: st.error("خطأ في الحفظ")
+                        st.success(f"✅ تم الحفظ بنجاح | {rent_type} | {num} قسط | الإجمالي {total_with_tax:,.0f}"); st.rerun()
+                    else:
+                        st.error(f"❌ فشل الحفظ - كود {code}")
+                        st.code(err)
+                        st.info("انسخ الرسالة اللي فوق دي وابعتهالي")
         if print_clicked:
             st.session_state.print_tenant = {"commercial_name":commercial_name,"commercial_reg":commercial_reg,"representative":representative,"idn":idn,"phone":phone,"rent_type":rent_type,"rent":rent,"tax":tax_amount,"total":total_with_tax,"start":str(start),"end":str(end_date_input),"meter":meter,"status":status_note,"notes":tenant_notes,"property":prop}
         if archive_clicked and edit_data:
@@ -263,7 +288,9 @@ elif menu=="🧾 سند قبض":
             with b2: print_r=st.form_submit_button("🖨️ طباعة")
             with b3: export_r=st.form_submit_button("📄 تصدير PDF")
             if save_r or print_r or export_r:
-                ok=sb_insert("receipts",{"tenant_id":tid,"amount":float(amt),"date":str(pay_date),"method":method,"notes":notes,"invoice_no":"","is_invoice":"لا","pay_kind":collected_type,"payer":payer,"collected_type":collected_type,"due_date":due_date_val})
+                ok, err, code = sb_insert_debug("receipts",{"tenant_id":tid,"amount":float(amt),"date":str(pay_date),"method":method,"notes":notes,"invoice_no":"","is_invoice":"لا","pay_kind":collected_type,"payer":payer,"collected_type":collected_type,"due_date":due_date_val})
+                if not ok:
+                    ok, err, code = sb_insert_debug("receipts",{"tenant_id":tid,"amount":float(amt),"date":str(pay_date),"method":method,"notes":notes})
                 if ok:
                     if due_inst and amt>0:
                         new_paid=float(due_inst.get('paid_amount',0))+float(amt)
@@ -273,7 +300,7 @@ elif menu=="🧾 سند قبض":
                     if print_r or export_r:
                         st.session_state.print_receipt={"name":sel_name,"date":str(pay_date),"method":method,"amt":amt,"type":collected_type,"due":due_date_val,"notes":notes,"payer":payer}
                     st.rerun()
-                else: st.error("خطأ في الحفظ")
+                else: st.error(f"خطأ في حفظ السند - كود {code}"); st.code(err)
     if st.session_state.print_receipt:
         pr=st.session_state.print_receipt
         st.markdown(f"""
@@ -359,7 +386,8 @@ elif menu=="📊 التقارير":
 elif menu=="⚙️ الإعدادات":
     st.subheader("⚙️ الإعدادات")
     st.success("✅ متصل بـ Supabase - الحفظ تلقائي")
-    st.write(f"**المستخدم:** {st.session_state.username}")
+    st.write(f"**عدد المستأجرين المحفوظين حالياً في قاعدة البيانات:** {len(tenants)}")
+    st.write(f"**عدد الأقساط:** {len(installments)} | **عدد السندات:** {len(receipts)}")
     st.write("**أنواع الإيجار:** شهري | ربع سنوي | نصف سنوي | سنوي")
     st.write("**حالة المستأجر:** مستمر | انتهاء العقد | عدم الرغبة بالتجديد | قضية | استبعاد المستأجر | ممتنع عن السداد | أخرى")
     if st.button("🔄 تحديث"): st.rerun()
