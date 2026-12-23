@@ -23,11 +23,12 @@ def sb_delete(t,i):
 
 TAX_RATE = 0.15
 RENT_TYPES = ["شهري","ربع سنوي","نصف سنوي"]
-STATUS_LIST = ["انتهاء العقد","عدم الرغبة بالتجديد","قضية","استبعاد المستأجر","ممتنع عن السداد","أخرى"]
+STATUS_LIST = ["مستمر","انتهاء العقد","عدم الرغبة بالتجديد","قضية","استبعاد المستأجر","ممتنع عن السداد","أخرى"]
 PAY_METHODS = ["منصة إيجار","تحويل على الحساب الشخصي","السداد نقدا"]
 COLLECTED_TYPES = ["كامل قيمة الإيجار","دفعة من الإيجار المستحق","دفعة من إيجارات قديمة"]
+BRAND = "مؤسسة سفر مشيلح الشهراني"
 
-st.set_page_config(page_title="مؤسسة سفر مشلح الشوراني - الإيجارات", layout="wide", page_icon="🏠")
+st.set_page_config(page_title=f"{BRAND} - الإيجارات", layout="wide", page_icon="🏠")
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
@@ -49,7 +50,7 @@ if "edit_id" not in st.session_state: st.session_state.edit_id=None
 if "print_tenant" not in st.session_state: st.session_state.print_tenant=None
 if "print_receipt" not in st.session_state: st.session_state.print_receipt=None
 if not st.session_state.logged_in:
-    st.markdown("<h1 style='text-align:center'>🏠 مؤسسة سفر مشلح الشوراني</h1><h3 style='text-align:center'>برنامج متابعة الإيجارات</h3>", unsafe_allow_html=True)
+    st.markdown(f"<h1 style='text-align:center'>🏠 {BRAND}</h1><h3 style='text-align:center'>برنامج متابعة الإيجارات</h3>", unsafe_allow_html=True)
     c1,c2,c3=st.columns([1,2,1])
     with c2:
         u=st.text_input("اسم المستخدم"); p=st.text_input("كلمة السر", type="password")
@@ -67,7 +68,7 @@ tenant_map = {t['id']: t for t in tenants}
 today = date.today()
 
 with st.sidebar:
-    st.markdown("### 🏠 مؤسسة سفر مشلح الشوراني")
+    st.markdown(f"### 🏠 {BRAND}")
     st.write(f"أهلاً بك {st.session_state.username} 👋")
     menu = st.radio("القائمة", ["🏠 لوحة التحكم","👥 كارت المستأجر","🧾 سند قبض","📅 العقود والأقساط","📊 التقارير","⚙️ الإعدادات"])
     if st.button("🚪 تسجيل خروج"):
@@ -149,7 +150,8 @@ elif menu=="👥 كارت المستأجر":
             end_date_input = st.date_input("نهاية العقد", value=e_def)
         duration = st.number_input("المدة (شهر) - لحساب الأقساط", 1, 120, int(gv('duration',12) or 12))
         meter = st.text_input("رقم عداد الكهرباء", value=str(gv('meter','')))
-        st_idx = STATUS_LIST.index(gv('status_note','انتهاء العقد')) if gv('status_note','انتهاء العقد') in STATUS_LIST else 0
+        cur_status = gv('status_note','مستمر')
+        st_idx = STATUS_LIST.index(cur_status) if cur_status in STATUS_LIST else 0
         status_note = st.selectbox("حالة المستأجر", STATUS_LIST, index=st_idx)
         tenant_notes = st.text_area("ملاحظات على المستأجر", value=str(gv('tenant_notes','')))
         prop = st.text_input("العقار / الشقة", value=str(gv('property','')))
@@ -166,7 +168,7 @@ elif menu=="👥 كارت المستأجر":
                 if edit_data:
                     if sb_update("tenants", edit_data['id'], payload):
                         st.success("✅ تم تحديث البيانات"); st.session_state.edit_id=None; st.rerun()
-                    else: st.error("خطأ في الحفظ - تأكد انك نفذت كود SQL لإضافة الأعمدة")
+                    else: st.error("خطأ في الحفظ")
                 else:
                     if sb_insert("tenants", payload):
                         nt=sb_get("tenants","select=*&order=id.desc&limit=1")
@@ -178,7 +180,7 @@ elif menu=="👥 كارت المستأجر":
                                 due=start+timedelta(days=30*step*m)
                                 sb_insert("installments",{"tenant_id":tid,"due_date":str(due),"amount":float(total_with_tax),"paid_amount":0,"status":"مستحق"})
                         st.success(f"✅ تم الحفظ | {rent_type} | {num} قسط | الإجمالي {total_with_tax:,.0f}"); st.rerun()
-                    else: st.error("خطأ في الحفظ - نفذ كود SQL اللي فوق الأول")
+                    else: st.error("خطأ في الحفظ")
         if print_clicked:
             st.session_state.print_tenant = {"commercial_name":commercial_name,"commercial_reg":commercial_reg,"representative":representative,"idn":idn,"phone":phone,"rent_type":rent_type,"rent":rent,"tax":tax_amount,"total":total_with_tax,"start":str(start),"end":str(end_date_input),"meter":meter,"status":status_note,"notes":tenant_notes,"property":prop}
         if archive_clicked and edit_data:
@@ -190,7 +192,7 @@ elif menu=="👥 كارت المستأجر":
         st.markdown("---")
         st.markdown(f"""
         <div style='border:2px solid #1e3a5f; padding:20px; border-radius:12px; background:white;'>
-        <h2 style='text-align:center'>مؤسسة سفر مشلح الشوراني - كارت مستأجر</h2>
+        <h2 style='text-align:center'>{BRAND} - كارت مستأجر</h2>
         <p><b>الاسم التجاري:</b> {pt['commercial_name']} | <b>السجل التجاري:</b> {pt['commercial_reg']}</p>
         <p><b>ممثل المستأجر:</b> {pt['representative']} | <b>رقم الهوية:</b> {pt['idn']} | <b>الجوال:</b> {pt['phone']}</p>
         <p><b>نوع الإيجار:</b> {pt['rent_type']} | <b>العقار:</b> {pt['property']}</p>
@@ -271,12 +273,12 @@ elif menu=="🧾 سند قبض":
                     if print_r or export_r:
                         st.session_state.print_receipt={"name":sel_name,"date":str(pay_date),"method":method,"amt":amt,"type":collected_type,"due":due_date_val,"notes":notes,"payer":payer}
                     st.rerun()
-                else: st.error("خطأ في الحفظ - نفذ كود SQL")
+                else: st.error("خطأ في الحفظ")
     if st.session_state.print_receipt:
         pr=st.session_state.print_receipt
         st.markdown(f"""
         <div style='border:2px solid #1e7a4a; padding:20px; border-radius:12px; background:white;'>
-        <h2 style='text-align:center'>سند قبض - مؤسسة سفر مشلح الشوراني</h2>
+        <h2 style='text-align:center'>سند قبض - {BRAND}</h2>
         <p><b>اسم المستأجر:</b> {pr['name']} | <b>تاريخ السداد:</b> {pr['date']} | <b>تاريخ الاستحقاق:</b> {pr['due']}</p>
         <p><b>طريقة السداد:</b> {pr['method']} | <b>المبلغ المحصل:</b> {pr['amt']:,.2f} | <b>نوع التحصيل:</b> {pr['type']}</p>
         <p><b>المستلم من:</b> {pr['payer']} | <b>البيان:</b> {pr['notes']}</p>
@@ -359,6 +361,5 @@ elif menu=="⚙️ الإعدادات":
     st.success("✅ متصل بـ Supabase - الحفظ تلقائي")
     st.write(f"**المستخدم:** {st.session_state.username}")
     st.write("**أنواع الإيجار:** شهري | ربع سنوي | نصف سنوي")
-    st.write("**طريقة السداد:** منصة إيجار | تحويل على الحساب الشخصي | السداد نقدا")
-    st.write("**المبلغ المحصل:** كامل قيمة الإيجار | دفعة من الإيجار المستحق | دفعة من إيجارات قديمة")
+    st.write("**حالة المستأجر:** مستمر | انتهاء العقد | عدم الرغبة بالتجديد | قضية | استبعاد المستأجر | ممتنع عن السداد | أخرى")
     if st.button("🔄 تحديث"): st.rerun()
