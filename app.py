@@ -67,17 +67,14 @@ def contract_end(t):
     start=parse_date(t.get("start_date"), date(2026,10,1))
     end=parse_date(t.get("end_date"))
     if end: return end
-    dur=int(t.get("duration") or 12)
-    return start+relativedelta(months=dur)-pd.Timedelta(days=1)
+    return start+relativedelta(months=int(t.get("duration") or 12))-pd.Timedelta(days=1)
 
 def installments_of(t):
-    # المستحق يتحسب من بداية العقد لحد نهاية العقد فقط
     start=parse_date(t.get("start_date"), date(2026,10,1)); end=contract_end(t); m=months_of(t)
     total=float(t.get("total") or 0) or float(t.get("rent") or 0)+float(t.get("tax") or 0)
     rows=[]; cur=start; i=1
     while cur<=end:
-        period_to=min(cur+relativedelta(months=m)-pd.Timedelta(days=1), end)
-        rows.append({"num":i,"from":cur,"to":period_to,"due":cur,"amount":total})
+        rows.append({"num":i,"from":cur,"to":min(cur+relativedelta(months=m)-pd.Timedelta(days=1),end),"due":cur,"amount":total})
         cur+=relativedelta(months=m); i+=1
     return rows
 
@@ -108,11 +105,10 @@ page=st.session_state.page
 
 def action_buttons(prefix, item_id):
     b1,b2,b3,b4=st.columns(4)
-    save=b1.button("💾 حفظ", key=f"{prefix}_save_{item_id}", use_container_width=True)
-    edit=b2.button("✏️ تعديل", key=f"{prefix}_edit_{item_id}", use_container_width=True)
-    pr=b3.button("🖨️ طباعة", key=f"{prefix}_print_{item_id}", use_container_width=True)
-    delete=b4.button("🗑️ حذف", key=f"{prefix}_del_{item_id}", use_container_width=True)
-    return save,edit,pr,delete
+    return (b1.button("💾 حفظ",key=f"{prefix}_save_{item_id}",use_container_width=True),
+            b2.button("✏️ تعديل",key=f"{prefix}_edit_{item_id}",use_container_width=True),
+            b3.button("🖨️ طباعة",key=f"{prefix}_print_{item_id}",use_container_width=True),
+            b4.button("🗑️ حذف",key=f"{prefix}_del_{item_id}",use_container_width=True))
 
 if page=="home":
     st.markdown(f"### لوحة التحكم &nbsp; <span style='color:#888'>آخر تحديث {datetime.now().strftime('%d/%m/%Y')}</span>", unsafe_allow_html=True)
@@ -122,18 +118,18 @@ if page=="home":
     c3.markdown(f"<div class='top-card'><h3>المتأخر</h3><h1>{total_late:,.0f} ﷼</h1></div>", unsafe_allow_html=True)
 
     st.markdown("<div class='table-title'>📅 جدول 1: الإيجارات المستحقة السداد</div>", unsafe_allow_html=True)
-    rows=[{"اسم المستأجر":x["tenant"].get("name"),"العقار":x["tenant"].get("property") or "-","قيمة الإيجار شامل الضريبة":x["amount"],"الفترة من":str(x["from"]),"الفترة إلى":str(x["to"]),"تاريخ الاستحقاق":str(x["due"]),"المتبقي بالأيام":(x["due"]-today).days} for x in sorted(due_list,key=lambda z:z["due"])]
-    if rows: st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    rows=[{"اسم المستأجر":x["tenant"].get("name"),"العقار":x["tenant"].get("property") or "-","قيمة الإيجار المستحق":x["amount"],"تاريخ الاستحقاق":str(x["due"]),"الفترة من":str(x["from"]),"الفترة إلى":str(x["to"]),"عدد الأيام المتبقية على السداد":(x["due"]-today).days} for x in sorted(due_list,key=lambda z:z["due"])]
+    if rows: st.dataframe(pd.DataFrame(rows),use_container_width=True,hide_index=True)
     else: st.info("لا توجد إيجارات مستحقة قادمة")
 
     st.markdown("<div class='table-title-2'>⚠️ جدول 2: المستأجرين المتأخرين</div>", unsafe_allow_html=True)
-    rows=[{"اسم المستأجر":x["tenant"].get("name"),"العقار":x["tenant"].get("property") or "-","قيمة الإيجار شامل الضريبة":x["amount"],"الفترة من":str(x["from"]),"الفترة إلى":str(x["to"]),"تاريخ الاستحقاق":str(x["due"]),"أيام التأخير":(today-x["due"]).days} for x in sorted(late_list,key=lambda z:z["due"])]
-    if rows: st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    rows=[{"اسم المستأجر":x["tenant"].get("name"),"العقار":x["tenant"].get("property") or "-","قيمة الإيجار المتأخر":x["amount"],"تاريخ الاستحقاق":str(x["due"]),"الفترة من":str(x["from"]),"الفترة إلى":str(x["to"]),"عدد أيام التأخير":(today-x["due"]).days} for x in sorted(late_list,key=lambda z:z["due"])]
+    if rows: st.dataframe(pd.DataFrame(rows),use_container_width=True,hide_index=True)
     else: st.info("لا توجد إيجارات متأخرة")
 
     st.markdown("<div class='table-title-3'>📄 جدول 3: تواريخ انتهاء العقود</div>", unsafe_allow_html=True)
     rows=[{"اسم المستأجر":t.get("name"),"العقار":t.get("property") or "-","قيمة الإيجار شامل الضريبة":t.get("total") or 0,"بداية العقد":str(parse_date(t.get("start_date"),date(2026,10,1))),"نهاية العقد":str(contract_end(t)),"المتبقي بالأيام":(contract_end(t)-today).days} for t in tenants]
-    if rows: st.dataframe(pd.DataFrame(sorted(rows,key=lambda z:z["نهاية العقد"])), use_container_width=True, hide_index=True)
+    if rows: st.dataframe(pd.DataFrame(sorted(rows,key=lambda z:z["نهاية العقد"])),use_container_width=True,hide_index=True)
     else: st.info("لا توجد عقود")
 
 elif page=="tenants":
@@ -142,7 +138,7 @@ elif page=="tenants":
         c1,c2=st.columns(2)
         name=c1.text_input("الاسم التجاري *"); agent=c2.text_input("المفوض"); id_number=c1.text_input("الهوية"); phone=c2.text_input("الجوال")
         prop=c1.text_input("العقار / المحل"); rent=c2.number_input("الإيجار",min_value=0.0,step=100.0); tax=c1.number_input("الضريبة",min_value=0.0,step=100.0)
-        typ=c2.selectbox("نوع السداد",["شهري","ربع سنوي","نصف سنوي","سنوي"]); start=c1.date_input("بداية العقد",value=date(2026,10,1)); dur=c2.number_input("مدة العقد بالشهور",min_value=1,value=12)
+        typ=c2.selectbox("نوع السداد",["شهري","ربع سنوي","نصف سنوي","سنوي"]); start=c1.date_input("بداية العقد",value=date(2026,10,1))
         if st.form_submit_button("💾 حفظ المستأجر"):
             data={"name":name,"agent":agent,"id_number":id_number,"phone":phone,"property":prop,"rent":rent,"tax":tax,"total":rent+tax,"type":typ,"start_date":str(start)}
             try: supabase.table("tenants").insert(data).execute(); st.success("✅ تم الحفظ"); st.rerun()
@@ -176,7 +172,7 @@ elif page=="receipt":
         unpaid=[x for i,x in enumerate(installments_of(t)) if str(x["from"]) not in paid and i>=old]
         if unpaid:
             nxt=unpaid[0]
-            st.success(f"القسط التالي حتى نهاية العقد {contract_end(t)}: الفترة من {nxt['from']} إلى {nxt['to']} | الاستحقاق {nxt['due']} | المبلغ {nxt['amount']:,.0f} ﷼")
+            st.success(f"القسط التالي: الفترة من {nxt['from']} إلى {nxt['to']} | الاستحقاق {nxt['due']} | المبلغ {nxt['amount']:,.0f} ﷼")
             with st.form("receipt_form"):
                 c1,c2=st.columns(2)
                 amount=c1.number_input("المبلغ المسدد",value=float(nxt["amount"]),min_value=0.0)
@@ -212,12 +208,42 @@ elif page=="receipt":
 
 elif page=="installments":
     st.title("📄 العقود والأقساط حتى نهاية العقد")
-    rows=[{"المستأجر":x["tenant"].get("name"),"العقار":x["tenant"].get("property") or "-","القسط":x["num"],"الفترة من":str(x["from"]),"الفترة إلى":str(x["to"]),"الاستحقاق":str(x["due"]),"المبلغ":x["amount"],"الحالة":"مدفوع" if x["paid"] else "مستحق"} for x in all_inst]
+    rows=[{"اسم المستأجر":x["tenant"].get("name"),"العقار":x["tenant"].get("property") or "-","القسط":x["num"],"الفترة من":str(x["from"]),"الفترة إلى":str(x["to"]),"تاريخ الاستحقاق":str(x["due"]),"قيمة الإيجار":x["amount"],"الحالة":"مسدد" if x["paid"] else "مستحق","عدد الأيام المتبقية / التأخير":(x["due"]-today).days} for x in all_inst]
     if rows: st.dataframe(pd.DataFrame(rows),use_container_width=True,hide_index=True)
 
 elif page=="reports":
-    st.title("📊 التقارير")
-    st.metric("المحصل",f"{total_paid:,.0f} ﷼"); st.metric("المستحق حتى نهاية العقود",f"{total_due:,.0f} ﷼"); st.metric("المتأخر",f"{total_late:,.0f} ﷼")
+    st.title("📊 التقارير الشاملة")
+    c1,c2,c3=st.columns(3)
+    c1.metric("✅ إجمالي المسدد",f"{total_paid:,.0f} ﷼")
+    c2.metric("⏳ إجمالي المستحق",f"{total_due:,.0f} ﷼")
+    c3.metric("⚠️ إجمالي المتأخر",f"{total_late:,.0f} ﷼")
+
+    st.markdown("<div class='table-title-3'>✅ تقرير المسدد</div>",unsafe_allow_html=True)
+    rows=[]
+    for r in sorted(receipts,key=lambda x:str(x.get("date") or ""),reverse=True):
+        tt=next((x for x in tenants if str(x["id"])==str(r.get("tenant_id"))),{})
+        rows.append({"اسم المستأجر":tt.get("name"),"العقار":tt.get("property") or "-","قيمة الإيجار المسدد":float(r.get("amount") or 0),"تاريخ السداد":r.get("date") or "-","الفترة من":r.get("period_from") or "-","الفترة إلى":r.get("period_to") or "-","طريقة السداد":r.get("method") or "-","رقم الفاتورة":r.get("invoice_no") or "-"})
+    if rows:
+        df=pd.DataFrame(rows); st.dataframe(df,use_container_width=True,hide_index=True)
+        st.caption(f"إجمالي المسدد: {df['قيمة الإيجار المسدد'].sum():,.0f} ﷼ - عدد السندات: {len(df)}")
+        st.download_button("📥 تصدير تقرير المسدد",df.to_csv(index=False).encode("utf-8-sig"),"paid.csv",use_container_width=True)
+    else: st.info("لا يوجد مسدد")
+
+    st.markdown("<div class='table-title'>⏳ تقرير المستحق - حتى نهاية العقد</div>",unsafe_allow_html=True)
+    rows=[{"اسم المستأجر":x["tenant"].get("name"),"العقار":x["tenant"].get("property") or "-","قيمة الإيجار المستحق":x["amount"],"تاريخ الاستحقاق":str(x["due"]),"الفترة من":str(x["from"]),"الفترة إلى":str(x["to"]),"عدد الأيام المتبقية على السداد":(x["due"]-today).days} for x in sorted(due_list,key=lambda z:z["due"])]
+    if rows:
+        df=pd.DataFrame(rows); st.dataframe(df,use_container_width=True,hide_index=True)
+        st.caption(f"إجمالي المستحق: {df['قيمة الإيجار المستحق'].sum():,.0f} ﷼ - عدد الأقساط: {len(df)}")
+        st.download_button("📥 تصدير تقرير المستحق",df.to_csv(index=False).encode("utf-8-sig"),"due.csv",use_container_width=True)
+    else: st.info("لا يوجد مستحق قادم حتى نهاية العقود")
+
+    st.markdown("<div class='table-title-2'>⚠️ تقرير المتأخر</div>",unsafe_allow_html=True)
+    rows=[{"اسم المستأجر":x["tenant"].get("name"),"العقار":x["tenant"].get("property") or "-","قيمة الإيجار المتأخر":x["amount"],"تاريخ الاستحقاق":str(x["due"]),"الفترة من":str(x["from"]),"الفترة إلى":str(x["to"]),"عدد أيام التأخير":(today-x["due"]).days} for x in sorted(late_list,key=lambda z:z["due"])]
+    if rows:
+        df=pd.DataFrame(rows); st.dataframe(df,use_container_width=True,hide_index=True)
+        st.caption(f"إجمالي المتأخر: {df['قيمة الإيجار المتأخر'].sum():,.0f} ﷼ - عدد الأقساط: {len(df)}")
+        st.download_button("📥 تصدير تقرير المتأخر",df.to_csv(index=False).encode("utf-8-sig"),"late.csv",use_container_width=True)
+    else: st.info("لا يوجد متأخر")
 
 elif page=="settings":
     st.title("⚙️ الإعدادات"); st.info(COMPANY); st.write(f"عدد المستأجرين: {len(tenants)}"); st.write(f"عدد السندات: {len(receipts)}")
