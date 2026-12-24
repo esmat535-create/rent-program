@@ -7,7 +7,7 @@ from supabase import create_client, Client
 # ================= الإعدادات =================
 st.set_page_config(page_title="نظام إدارة الإيجارات", layout="wide", page_icon="🏠")
 
-SUPABASE_URL = "https://hshfctzckjnhkhmjfqca.supabase.co"
+SUPABASE_URL = "https://kdixxbsnfbjpmjjsyqfv.supabase.co"
 SUPABASE_KEY = "sb_publishable_0IqJKOlJCU5bOZhAk-EbQA_4gmRNiOJ"
 
 @st.cache_resource
